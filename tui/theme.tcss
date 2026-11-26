@@ -562,6 +562,13 @@ OptionList:focus > .option-list--option-highlighted {
     margin-bottom: 1;
 }
 
+#swarm-status {
+    height: auto;
+    max-height: 8;
+    margin: 0 0 1 0;
+    color: #9eb8ba;
+}
+
 #search-status {
     display: none;
     height: auto;
@@ -582,6 +589,12 @@ OptionList:focus > .option-list--option-highlighted {
 
 #activity-text.is-success {
     color: $success;
+}
+
+#usage-fields {
+    height: 1fr;
+    min-height: 8;
+    margin: 1 0;
 }
 
 #search-label {

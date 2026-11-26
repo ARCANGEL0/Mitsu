@@ -2146,6 +2146,7 @@ class SessionScreen(Screen):
                 yield Static(str(self.workspace), id="project-path", markup=False)
                 yield Static("Investigation intensity:", classes="session-label", markup=False)
                 yield Static("", id="aggressive-level", markup=False)
+                yield Static(self._swarm_status_text(), id="swarm-status", markup=False)
                 yield Static("Search", classes="session-label", id="search-label", markup=False)
                 yield Static("", id="search-status", markup=False)
             with Vertical(id="session-transcript-panel"):
@@ -2311,6 +2312,21 @@ class SessionScreen(Screen):
             self._set_activity("Mitsu finished the delegated task group.")
         self.session["swarm"] = self._swarm_scheduler.state.to_dict() if self._swarm_scheduler.state else {}
         self.sessions.save_session(self.session)
+        if self.is_mounted and not self._closing_session:
+            self.query_one("#swarm-status", Static).update(self._swarm_status_text())
+
+    def _swarm_status_text(self) -> str:
+        state = self._swarm_scheduler.state if hasattr(self, "_swarm_scheduler") else None
+        if state is None or not state.tasks:
+            return "SWARM\n○ idle"
+        icons = {"running": "◉", "completed": "✓", "failed": "!", "cancelled": "×", "waiting_dependency": "…", "queued": "·"}
+        rows = [f"SWARM · {state.status}"]
+        for task in list(state.tasks.values())[:6]:
+            icon = icons.get(task.status, "·")
+            rows.append(f"{icon} {task.role[:22]} · {task.status}")
+        if len(state.tasks) > 6:
+            rows.append(f"+{len(state.tasks) - 6} more")
+        return "\n".join(rows)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         button_id = event.button.id or ""
