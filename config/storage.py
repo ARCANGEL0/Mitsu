@@ -11,6 +11,7 @@ import tempfile
 from typing import Any
 
 from .catalog import PROVIDERS, PROVIDER_BY_ID, THEMES
+from .swarm_settings import SwarmSettings
 
 
 def _config_root() -> Path:
@@ -214,6 +215,13 @@ class PreferencesStore:
         current = self.load()
         current.update(values)
         _atomic_json(self.path, current, private=False)
+
+    def swarm_settings(self) -> SwarmSettings:
+        values = self.load().get("swarm", {})
+        return SwarmSettings.from_dict(values if isinstance(values, dict) else {})
+
+    def save_swarm_settings(self, settings: SwarmSettings) -> None:
+        self.save({"swarm": settings.to_dict()})
 
 
 class SessionStore:

@@ -6,6 +6,7 @@ from .storage import (
     PreferencesStore,
     SessionStore,
 )
+from .swarm_settings import SwarmSettings
 
 __all__ = [
     "PROVIDERS",
@@ -15,4 +16,5 @@ __all__ = [
     "PreferencesStore",
     "ProviderSpec",
     "SessionStore",
+    "SwarmSettings",
 ]
