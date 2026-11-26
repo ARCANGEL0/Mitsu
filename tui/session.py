@@ -36,7 +36,7 @@ from textual.widgets import Button, Input, OptionList, SelectionList, Static, Te
 
 from mitsu import __version__
 from mitsu.armory import CATEGORY_BY_ID, TOOLS, TOOLS_BY_CATEGORY, TOOL_BY_ID
-from mitsu.agents import finish_interrupted_tools, history_from_legacy, run_agent_turn
+from mitsu.agents import SwarmEvent, SwarmScheduler, SwarmState, SwarmTask, WorkerResult, WorkerRuntime, finish_interrupted_tools, history_from_legacy, run_agent_turn
 from mitsu.tui.chat_rendering import COPY_TAG, CopyableMarkdown, render_copy_tag
 from mitsu.pets import COMPANIONS, companion_by_id
 from mitsu.config import PROVIDER_BY_ID, THEMES, CredentialStore, SessionStore
@@ -2075,6 +2075,14 @@ class SessionScreen(Screen):
             mode_dialog=self._request_mode_change,
             tool_result_handler=self._capture_scan_intel,
             surface_map_handler=self._generate_surface_map,
+            swarm_handler=self._handle_swarm,
+        )
+        self._swarm_scheduler.tool_host = self._tool_host
+        self._swarm_scheduler = SwarmScheduler(
+            self._tool_host,
+            self._run_swarm_worker,
+            self._handle_swarm_event,
+            state=SwarmState.create("", self.app.preferences.swarm_settings().limits()),
         )
         self._closing_session = False
         self._map_cancel: RequestCancellation | None = None
@@ -2214,6 +2222,60 @@ class SessionScreen(Screen):
         self.call_after_refresh(self._focus_prompt)
         self.query_one(MitsuCompanion).set_state("idle")
         self._tool_connection_task = asyncio.create_task(self._connect_tool_host())
+
+    async def _handle_swarm(self, action: str, values: dict[str, Any]) -> str:
+        if not self.app.preferences.swarm_settings().enabled:
+            return json.dumps({"status": "disabled", "message": "Enable swarm orchestration in configuration first."})
+        if action == "delegate":
+            settings = self.app.preferences.swarm_settings()
+            self._swarm_scheduler.state.limits = settings.limits()
+            if settings.delegation_requires_approval and not await self._approve_tool("mitsu__swarm_delegate", values):
+                return json.dumps({"status": "rejected", "message": "Delegation was not approved."})
+            return await self._swarm_scheduler.delegate(
+                str(values.get("reason") or "Delegated investigation"),
+                list(values.get("tasks") or []),
+            )
+        if action == "status":
+            return json.dumps(self._swarm_scheduler.status(), ensure_ascii=False)
+        if action == "inspect":
+            return json.dumps(
+                self._swarm_scheduler.inspect(str(values.get("worker_id", "")), str(values.get("task_id", ""))),
+                ensure_ascii=False,
+            )
+        if action == "cancel":
+            return await self._swarm_scheduler.cancel(
+                str(values.get("worker_id", "")),
+                str(values.get("task_id", "")),
+                bool(values.get("all_workers", False)),
+            )
+        if action == "pause":
+            return await self._swarm_scheduler.pause()
+        if action == "resume":
+            return await self._swarm_scheduler.resume()
+        return json.dumps({"status": "error", "message": f"Unknown swarm action: {action}"})
+
+    async def _run_swarm_worker(self, task: SwarmTask, tool_host: Any) -> WorkerResult:
+        settings = self.app.preferences.swarm_settings()
+        runtime = WorkerRuntime(
+            self.provider,
+            self._system_prompt(),
+            self.mode,
+            self._approve_tool if settings.worker_actions_require_approval else (lambda _name, _args: asyncio.sleep(0, result=True)),
+        )
+        return await runtime.run(task, tool_host)
+
+    async def _handle_swarm_event(self, event: SwarmEvent) -> None:
+        if event.kind == "worker_started":
+            self._set_activity(f"Mitsu delegated: {event.data.get('role', 'task')}")
+        elif event.kind == "worker_result":
+            self._set_activity(f"Delegated task finished: {event.data.get('role', 'task')}")
+            result = self._swarm_scheduler.state.results.get(event.task_id)
+            if result and result.intel_proposals:
+                self._set_activity(f"Worker proposal ready for review: {event.data.get('role', 'task')}")
+        elif event.kind == "swarm_completed":
+            self._set_activity("Mitsu finished the delegated task group.")
+        self.session["swarm"] = self._swarm_scheduler.state.to_dict() if self._swarm_scheduler.state else {}
+        self.sessions.save_session(self.session)
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         button_id = event.button.id or ""
@@ -5310,6 +5372,7 @@ class SessionScreen(Screen):
             mode_dialog=self._request_mode_change,
             tool_result_handler=self._capture_scan_intel,
             surface_map_handler=self._generate_surface_map,
+            swarm_handler=self._handle_swarm,
         )
         self._tool_host_ready = asyncio.Event()
         self._tool_host_shutdown = asyncio.Event()

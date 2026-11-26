@@ -3,7 +3,6 @@ from __future__ import annotations
 import json
 from typing import Any, Awaitable, Callable
 
-from mitsu.providers import ProviderTurn
 from mitsu.tools.agent_host import ScopedToolHost
 
 from .runtime import AgentEvent, run_agent_turn
@@ -64,6 +63,7 @@ class WorkerRuntime:
             status="failed" if errors else "completed",
             summary=text[:4000],
             observations=[{"type": event.kind, "data": event.data} for event in events if event.kind in {"tool_finished", "observation"}][-32:],
+            intel_proposals=list(tool_host.proposals),
             errors=errors[-8:],
             usage=usage,
         )

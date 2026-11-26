@@ -34,8 +34,10 @@ class SwarmScheduler:
         self._started_at = 0.0
 
     async def delegate(self, objective: str, tasks: list[dict[str, Any]]) -> str:
-        if self.state is None or self.state.status in {"idle", "completed", "failed", "cancelled"}:
+        if self.state is None or self.state.status in {"completed", "failed", "cancelled"}:
             self.state = SwarmState.create(objective)
+        elif self.state.status == "idle":
+            self.state.objective = objective
         if not tasks:
             raise ValueError("At least one delegated task is required.")
         if self.state.limits.queued_tasks is not None:

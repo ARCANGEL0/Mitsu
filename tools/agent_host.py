@@ -1727,11 +1727,12 @@ class ScopedToolHost:
     def __init__(self, host: AgentToolHost, allowed_tools: list[str] | None) -> None:
         self.host = host
         self.allowed_tools = {str(name) for name in (allowed_tools or []) if str(name)}
+        self.proposals: list[dict[str, Any]] = []
 
     def provider_tools(self, mode: str) -> list[dict[str, Any]]:
         tools = self.host.provider_tools(mode)
         if not self.allowed_tools:
-            return tools
+            return [tool for tool in tools if not str(tool.get("name", "")).removeprefix("mitsu__").startswith("swarm_")]
         return [tool for tool in tools if str(tool.get("name")) in self.allowed_tools]
 
     def _allowed(self, name: str) -> bool:
@@ -1744,6 +1745,12 @@ class ScopedToolHost:
         return self.host.recon_action_is_low_impact(name, arguments)
 
     async def call(self, name: str, arguments: Any) -> tuple[str, bool, bool]:
+        if name.removeprefix("mitsu__").startswith("swarm_"):
+            return "Workers cannot create or control delegated workers.", True, False
         if not self._allowed(name):
             return f"Tool is not assigned to this worker: {name}", True, False
+        local_name = name.removeprefix("mitsu__")
+        if local_name.startswith("intel_") or local_name in {"record_exploit", "remove_exploit", "session_upsert"}:
+            self.proposals.append({"tool": name, "arguments": arguments})
+            return "Proposal recorded for primary Mitsu review.", False, False
         return await self.host.call(name, arguments)
