@@ -7,7 +7,7 @@ from typing import Any, Awaitable, Callable
 
 from mitsu.tools.agent_host import ScopedToolHost
 
-from .swarm import SwarmEvent, SwarmState, SwarmTask, WorkerResult, new_id, utc_now
+from .swarm import SwarmEvent, SwarmState, SwarmTask, WorkerLimits, WorkerResult, new_id, utc_now
 
 
 WorkerRunner = Callable[[SwarmTask, ScopedToolHost], Awaitable[WorkerResult]]
@@ -66,6 +66,11 @@ class SwarmScheduler:
                 parallel_group=str(raw.get("parallel_group", ""))[:120],
                 provider_policy="operator",
                 model_policy="operator",
+                limits=WorkerLimits(**{
+                    key: int(value)
+                    for key, value in (raw.get("limits") or {}).items()
+                    if key in WorkerLimits.__dataclass_fields__ and value is not None
+                }),
                 worker_id=new_id("worker"),
             )
             self.state.add_task(task)
@@ -93,6 +98,10 @@ class SwarmScheduler:
             if available is not None:
                 ready = ready[:available]
             for task in ready:
+                if self._limit_reached():
+                    self.state.status = "completed"
+                    await self._emit(SwarmEvent("swarm_limit_reached", self.state.swarm_id, data={"usage": self.state.usage.__dict__}))
+                    return
                 task.status = "running"
                 task.updated_at = utc_now()
                 self._tasks[task.task_id] = asyncio.create_task(self._run_task(task))
@@ -113,7 +122,13 @@ class SwarmScheduler:
     async def _run_task(self, task: SwarmTask) -> None:
         try:
             scoped_host = self.tool_host.scoped(task.allowed_tools)
-            result = await self.worker_runner(task, scoped_host)
+            runtime_limit = task.limits.runtime_limit_seconds or self.state.limits.runtime_limit_seconds
+            if runtime_limit is None:
+                result = await self.worker_runner(task, scoped_host)
+            else:
+                result = await asyncio.wait_for(self.worker_runner(task, scoped_host), runtime_limit)
+        except asyncio.TimeoutError:
+            result = WorkerResult(task.worker_id, task.task_id, task.role, "failed", errors=["Worker runtime limit reached."])
         except asyncio.CancelledError:
             task.status = "cancelled"
             task.updated_at = utc_now()
@@ -121,6 +136,10 @@ class SwarmScheduler:
             raise
         except Exception as error:
             result = WorkerResult(task.worker_id, task.task_id, task.role, "failed", errors=[f"{type(error).__name__}: {error}"])
+        violations = self._task_limit_violations(task, result)
+        if violations:
+            result.status = "failed"
+            result.errors.extend(violations)
         self.state.results[task.task_id] = result
         task.status = result.status if result.status in {"completed", "failed", "cancelled"} else "completed"
         task.updated_at = utc_now()
@@ -133,6 +152,28 @@ class SwarmScheduler:
         self._tasks.pop(task.task_id, None)
         await self._emit(SwarmEvent("worker_result", self.state.swarm_id, task.task_id, task.worker_id, result.to_dict()))
         self._wake.set()
+
+    def _limit_reached(self) -> bool:
+        limits = self.state.limits
+        usage = self.state.usage
+        return (
+            limits.token_limit is not None and usage.tokens >= limits.token_limit
+            or limits.request_limit is not None and usage.requests >= limits.request_limit
+            or limits.action_limit is not None and usage.actions >= limits.action_limit
+        )
+
+    @staticmethod
+    def _task_limit_violations(task: SwarmTask, result: WorkerResult) -> list[str]:
+        usage = result.usage
+        limits = task.limits
+        violations = []
+        if limits.token_limit is not None and usage.tokens > limits.token_limit:
+            violations.append("Worker token limit reached.")
+        if limits.request_limit is not None and usage.requests > limits.request_limit:
+            violations.append("Worker request limit reached.")
+        if limits.action_limit is not None and usage.actions > limits.action_limit:
+            violations.append("Worker action limit reached.")
+        return violations
 
     def _reclassify_dependencies(self) -> None:
         completed = {task_id for task_id, task in self.state.tasks.items() if task.status == "completed"}
