@@ -59,6 +59,7 @@ SurfaceMapHandler = Callable[
     [list[dict[str, Any]] | None],
     Awaitable[dict[str, Any]],
 ]
+SwarmHandler = Callable[[str, dict[str, Any]], Awaitable[str]]
 
 
 def _is_low_impact_recon_command(command: str) -> bool:
@@ -225,6 +226,7 @@ class AgentToolHost:
         mode_dialog: ModeDialogHandler | None = None,
         tool_result_handler: ToolResultHandler | None = None,
         surface_map_handler: SurfaceMapHandler | None = None,
+        swarm_handler: SwarmHandler | None = None,
     ) -> None:
         self.workspace = workspace.resolve()
         self.ask_user = ask_user
@@ -236,6 +238,7 @@ class AgentToolHost:
         self.mode_dialog = mode_dialog
         self.tool_result_handler = tool_result_handler
         self.surface_map_handler = surface_map_handler
+        self.swarm_handler = swarm_handler
         self.install_approvals: dict[str, float] = {}
         self.server = MCPServer("Mitsu built-in tools")
         self._stack = AsyncExitStack()
@@ -570,6 +573,52 @@ class AgentToolHost:
             """Set a concise title for a session that still has its default title. An operator-set title always takes priority."""
             return await self._update_session_intel("upsert_title", {"title": title})
 
+        @self.server.tool(annotations=ToolAnnotations(read_only_hint=False, open_world_hint=False))
+        async def swarm_delegate(tasks: list[dict[str, Any]], reason: str = "") -> str:
+            """Create dynamic delegated tasks for independent work and return their IDs and status."""
+            if self.swarm_handler is None:
+                raise ToolHostError("Swarm orchestration is not available in this session.")
+            if not isinstance(tasks, list) or not tasks or len(tasks) > 32:
+                raise ToolHostError("Provide between one and thirty-two delegated tasks.")
+            return await self.swarm_handler("delegate", {"tasks": tasks, "reason": reason})
+
+        @self.server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+        async def swarm_status() -> str:
+            """Return compact status and usage for the current delegated swarm."""
+            if self.swarm_handler is None:
+                raise ToolHostError("Swarm orchestration is not available in this session.")
+            return await self.swarm_handler("status", {})
+
+        @self.server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+        async def swarm_inspect(worker_id: str = "", task_id: str = "") -> str:
+            """Inspect a delegated worker or task without returning its full transcript."""
+            if self.swarm_handler is None:
+                raise ToolHostError("Swarm orchestration is not available in this session.")
+            return await self.swarm_handler("inspect", {"worker_id": worker_id, "task_id": task_id})
+
+        @self.server.tool(annotations=ToolAnnotations(read_only_hint=False, open_world_hint=False))
+        async def swarm_cancel(worker_id: str = "", task_id: str = "", all_workers: bool = False) -> str:
+            """Cancel one delegated worker, one task, or all active delegated work."""
+            if self.swarm_handler is None:
+                raise ToolHostError("Swarm orchestration is not available in this session.")
+            return await self.swarm_handler(
+                "cancel", {"worker_id": worker_id, "task_id": task_id, "all_workers": all_workers}
+            )
+
+        @self.server.tool(annotations=ToolAnnotations(read_only_hint=False, open_world_hint=False))
+        async def swarm_pause() -> str:
+            """Pause new delegated work while allowing the operator to inspect the current run."""
+            if self.swarm_handler is None:
+                raise ToolHostError("Swarm orchestration is not available in this session.")
+            return await self.swarm_handler("pause", {})
+
+        @self.server.tool(annotations=ToolAnnotations(read_only_hint=False, open_world_hint=False))
+        async def swarm_resume() -> str:
+            """Resume queued delegated work after a pause."""
+            if self.swarm_handler is None:
+                raise ToolHostError("Swarm orchestration is not available in this session.")
+            return await self.swarm_handler("resume", {})
+
         @self.server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
         async def intel_get_map(
             section: Literal[
@@ -898,6 +947,7 @@ class AgentToolHost:
                 name.endswith(("__record_exploit", "__remove_exploit"))
                 or name.endswith("__session_upsert")
                 or name.removeprefix("mitsu__").startswith("intel_")
+                or name.removeprefix("mitsu__").startswith("swarm_")
             )
         ):
             return False
@@ -917,6 +967,7 @@ class AgentToolHost:
                 name.endswith(("__record_exploit", "__remove_exploit"))
                 or name.endswith("__session_upsert")
                 or name.removeprefix("mitsu__").startswith("intel_")
+                or name.removeprefix("mitsu__").startswith("swarm_")
             )
         ):
             return True
