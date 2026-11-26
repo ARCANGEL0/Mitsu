@@ -2252,7 +2252,42 @@ class SessionScreen(Screen):
             return await self._swarm_scheduler.pause()
         if action == "resume":
             return await self._swarm_scheduler.resume()
+        if action == "merge":
+            return await self._merge_swarm_proposals(values)
+        if action == "synthesize":
+            return json.dumps(
+                [result.to_dict() for result in self._swarm_scheduler.state.results.values()],
+                ensure_ascii=False,
+            )
         return json.dumps({"status": "error", "message": f"Unknown swarm action: {action}"})
+
+    async def _merge_swarm_proposals(self, values: dict[str, Any]) -> str:
+        state = self._swarm_scheduler.state
+        task_id = str(values.get("task_id", ""))
+        worker_id = str(values.get("worker_id", ""))
+        result = state.results.get(task_id) if task_id else next(
+            (item for item in state.results.values() if item.worker_id == worker_id), None
+        )
+        if result is None:
+            return json.dumps({"status": "not_found"})
+        indexes = values.get("proposal_indexes")
+        selected = result.intel_proposals if not isinstance(indexes, list) else [
+            result.intel_proposals[index]
+            for index in indexes
+            if isinstance(index, int) and 0 <= index < len(result.intel_proposals)
+        ]
+        merged = []
+        for proposal in selected:
+            tool = str(proposal.get("tool", ""))
+            arguments = proposal.get("arguments")
+            if not isinstance(arguments, dict):
+                continue
+            action_name = tool.removeprefix("mitsu__")
+            if action_name.startswith("intel_"):
+                merged.append(await self._update_session_intel(action_name, arguments))
+            elif action_name in {"record_exploit", "remove_exploit", "session_upsert"}:
+                merged.append(await self._update_session_intel(action_name, arguments))
+        return json.dumps({"status": "merged", "count": len(merged), "results": merged}, ensure_ascii=False)
 
     async def _run_swarm_worker(self, task: SwarmTask, tool_host: Any) -> WorkerResult:
         settings = self.app.preferences.swarm_settings()

@@ -619,6 +619,22 @@ class AgentToolHost:
                 raise ToolHostError("Swarm orchestration is not available in this session.")
             return await self.swarm_handler("resume", {})
 
+        @self.server.tool(annotations=ToolAnnotations(read_only_hint=False, open_world_hint=False))
+        async def swarm_merge(worker_id: str = "", task_id: str = "", proposal_indexes: list[int] | None = None) -> str:
+            """Submit selected worker proposals to primary Mitsu for Intel merging."""
+            if self.swarm_handler is None:
+                raise ToolHostError("Swarm orchestration is not available in this session.")
+            return await self.swarm_handler(
+                "merge", {"worker_id": worker_id, "task_id": task_id, "proposal_indexes": proposal_indexes}
+            )
+
+        @self.server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
+        async def swarm_synthesize() -> str:
+            """Return compact completed worker summaries for primary Mitsu synthesis."""
+            if self.swarm_handler is None:
+                raise ToolHostError("Swarm orchestration is not available in this session.")
+            return await self.swarm_handler("synthesize", {})
+
         @self.server.tool(annotations=ToolAnnotations(read_only_hint=True, open_world_hint=False))
         async def intel_get_map(
             section: Literal[
