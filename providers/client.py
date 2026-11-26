@@ -978,6 +978,7 @@ def list_models(profile: dict[str, Any]) -> list[str]:
     api_key = str(profile.get("api_key", ""))
     provider_id = str(profile.get("provider_id", ""))
     auth_method = profile.get("auth_method")
+    account_auth = auth_method == "account"
     if provider_id == "google":
         if auth_method == "account":
             from mitsu.providers.google_cloud import account_profile, GOOGLE_MODELS

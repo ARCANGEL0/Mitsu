@@ -78,7 +78,7 @@ from mitsu.tui.widgets import MitsuCompanion
 from mitsu.tools import AgentToolHost
 from mitsu.tools.redaction import redact_command, redact_history, redact_value
 from mitsu.tools.custom_mcp import validate_custom_tool_definitions
-from mitsu.tui.dialogs import ConfigurationDialog, ProviderDialog, SearchEngineDialog
+from mitsu.tui.dialogs import ConfigurationDialog, ProviderDialog, SearchEngineDialog, UsageConfigurationDialog
 from mitsu.tui.file_references import (
     file_reference_at_cursor,
     normalize_file_paste,
@@ -2284,7 +2284,7 @@ class SessionScreen(Screen):
                 continue
             action_name = tool.removeprefix("mitsu__")
             if action_name.startswith("intel_"):
-                merged.append(await self._update_session_intel(action_name, arguments))
+                merged.append(await self._update_session_intel(action_name.removeprefix("intel_"), arguments))
             elif action_name in {"record_exploit", "remove_exploit", "session_upsert"}:
                 merged.append(await self._update_session_intel(action_name, arguments))
         return json.dumps({"status": "merged", "count": len(merged), "results": merged}, ensure_ascii=False)
@@ -5373,8 +5373,16 @@ class SessionScreen(Screen):
                 MCPConfigDialog(self.app.credentials.path.parent / "mcp_servers.json"),
                 self._mcp_dialog_closed,
             )
+        elif selection == "usage":
+            self.app.push_screen(
+                UsageConfigurationDialog(self.app.preferences),
+                self._usage_configuration_closed,
+            )
         else:
             self.call_after_refresh(self._focus_prompt)
+
+    def _usage_configuration_closed(self, _saved: bool | None) -> None:
+        self.call_after_refresh(self._focus_prompt)
 
     def _mcp_dialog_closed(self, saved: bool) -> None:
         self.call_after_refresh(self._focus_prompt)
