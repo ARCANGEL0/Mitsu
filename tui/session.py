@@ -2077,7 +2077,6 @@ class SessionScreen(Screen):
             surface_map_handler=self._generate_surface_map,
             swarm_handler=self._handle_swarm,
         )
-        self._swarm_scheduler.tool_host = self._tool_host
         self._swarm_scheduler = SwarmScheduler(
             self._tool_host,
             self._run_swarm_worker,
@@ -5433,6 +5432,7 @@ class SessionScreen(Screen):
             surface_map_handler=self._generate_surface_map,
             swarm_handler=self._handle_swarm,
         )
+        self._swarm_scheduler.tool_host = self._tool_host
         self._tool_host_ready = asyncio.Event()
         self._tool_host_shutdown = asyncio.Event()
         self._tool_connection_task = asyncio.create_task(self._connect_tool_host())
