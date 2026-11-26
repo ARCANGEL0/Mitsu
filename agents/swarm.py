@@ -121,6 +121,38 @@ class SwarmState:
     def create(cls, objective: str, limits: SwarmLimits | None = None) -> "SwarmState":
         return cls(new_id("swarm"), objective, limits=limits or SwarmLimits())
 
+    @classmethod
+    def from_dict(cls, values: dict[str, Any], limits: SwarmLimits | None = None) -> "SwarmState":
+        stored_limits = values.get("limits") if isinstance(values.get("limits"), dict) else {}
+        task_values = values.get("tasks") if isinstance(values.get("tasks"), dict) else {}
+        result_values = values.get("results") if isinstance(values.get("results"), dict) else {}
+        usage_values = values.get("usage") if isinstance(values.get("usage"), dict) else {}
+        tasks = {
+            task_id: SwarmTask(**{key: value for key, value in item.items() if key in SwarmTask.__dataclass_fields__})
+            for task_id, item in task_values.items()
+            if isinstance(item, dict)
+        }
+        results = {
+            task_id: WorkerResult(
+                **{key: value for key, value in item.items() if key in WorkerResult.__dataclass_fields__ and key != "usage"},
+                usage=SwarmUsage(**{key: value for key, value in item.get("usage", {}).items() if key in SwarmUsage.__dataclass_fields__}),
+            )
+            for task_id, item in result_values.items()
+            if isinstance(item, dict)
+        }
+        return cls(
+            swarm_id=str(values.get("swarm_id") or new_id("swarm")),
+            objective=str(values.get("objective") or ""),
+            status=str(values.get("status") or "idle"),
+            tasks=tasks,
+            workers=values.get("workers") if isinstance(values.get("workers"), dict) else {},
+            results=results,
+            usage=SwarmUsage(**{key: value for key, value in usage_values.items() if key in SwarmUsage.__dataclass_fields__}),
+            limits=limits or SwarmLimits(**{key: value for key, value in stored_limits.items() if key in SwarmLimits.__dataclass_fields__}),
+            created_at=str(values.get("created_at") or utc_now()),
+            updated_at=str(values.get("updated_at") or utc_now()),
+        )
+
     def add_task(self, task: SwarmTask) -> None:
         self.tasks[task.task_id] = task
         self.updated_at = utc_now()

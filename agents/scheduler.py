@@ -34,6 +34,7 @@ class SwarmScheduler:
         self._started_at = 0.0
 
     async def delegate(self, objective: str, tasks: list[dict[str, Any]]) -> str:
+        # Mitsu owns the task plan; workers only run assigned work.
         if self.state is None or self.state.status in {"completed", "failed", "cancelled"}:
             self.state = SwarmState.create(objective)
         elif self.state.status == "idle":

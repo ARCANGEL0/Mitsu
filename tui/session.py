@@ -2077,11 +2077,22 @@ class SessionScreen(Screen):
             surface_map_handler=self._generate_surface_map,
             swarm_handler=self._handle_swarm,
         )
+        swarm_settings = self.app.preferences.swarm_settings()
+        saved_swarm = session.get("swarm")
+        if isinstance(saved_swarm, dict) and saved_swarm.get("swarm_id"):
+            swarm_state = SwarmState.from_dict(saved_swarm, swarm_settings.limits())
+            for task in swarm_state.tasks.values():
+                if task.status == "running":
+                    task.status = "queued"
+            if swarm_state.status == "running":
+                swarm_state.status = "paused"
+        else:
+            swarm_state = SwarmState.create("", swarm_settings.limits())
         self._swarm_scheduler = SwarmScheduler(
             self._tool_host,
             self._run_swarm_worker,
             self._handle_swarm_event,
-            state=SwarmState.create("", self.app.preferences.swarm_settings().limits()),
+            state=swarm_state,
         )
         self._closing_session = False
         self._map_cancel: RequestCancellation | None = None
@@ -2262,6 +2273,7 @@ class SessionScreen(Screen):
         return json.dumps({"status": "error", "message": f"Unknown swarm action: {action}"})
 
     async def _merge_swarm_proposals(self, values: dict[str, Any]) -> str:
+        # Keep the worker ID with merged Intel so the source is traceable.
         state = self._swarm_scheduler.state
         task_id = str(values.get("task_id", ""))
         worker_id = str(values.get("worker_id", ""))
@@ -2290,6 +2302,7 @@ class SessionScreen(Screen):
         return json.dumps({"status": "merged", "count": len(merged), "results": merged}, ensure_ascii=False)
 
     async def _run_swarm_worker(self, task: SwarmTask, tool_host: Any) -> WorkerResult:
+        # Worker provider and model are set by the operator.
         settings = self.app.preferences.swarm_settings()
         runtime = WorkerRuntime(
             self.provider,
@@ -2315,6 +2328,7 @@ class SessionScreen(Screen):
             self.query_one("#swarm-status", Static).update(self._swarm_status_text())
 
     def _swarm_status_text(self) -> str:
+        # Read-only status view for delegated work.
         state = self._swarm_scheduler.state if hasattr(self, "_swarm_scheduler") else None
         if state is None or not state.tasks:
             return "SWARM\n○ idle"

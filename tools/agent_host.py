@@ -1761,6 +1761,7 @@ class ScopedToolHost:
         return self.host.recon_action_is_low_impact(name, arguments)
 
     async def call(self, name: str, arguments: Any) -> tuple[str, bool, bool]:
+        # Mitsu reviews worker output before it reaches Intel.
         if name.removeprefix("mitsu__").startswith("swarm_"):
             return "Workers cannot create or control delegated workers.", True, False
         if not self._allowed(name):
