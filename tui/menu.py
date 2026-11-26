@@ -41,7 +41,7 @@ from mitsu.services.redteam_armory import (
 from mitsu.tools.armory_mcp import resolve_executable
 from mitsu.tui.session import DeleteSessionDialog, MCPConfigDialog
 from mitsu.tui.branding import MOON_YELLOW
-from mitsu.tui.dialogs import SearchEngineDialog, UpdateConfirmationDialog
+from mitsu.tui.dialogs import SearchEngineDialog, UpdateConfirmationDialog, UsageConfigurationDialog
 from mitsu.tui.updates import (
     UpdateCheck,
     UpdateError,
@@ -101,6 +101,7 @@ class MainMenuScreen(Screen):
         ("SEARCH PROVIDERS", "Configure and validate one or more web search sources."),
         ("REDTEAM ARMORY", "Browse assessment tools and install them with native packages or supported upstream methods."),
         ("CHANGE COMPANION", "Preview companions with the arrow keys, then press Enter to save."),
+        ("USAGE CONFIGURATION", "Set usage limits and the provider/model assigned to delegated workers."),
     )
 
     def __init__(self, credentials: CredentialStore, preferences: PreferencesStore, sessions: SessionStore) -> None:
@@ -490,6 +491,8 @@ class MainMenuScreen(Screen):
                 SearchEngineDialog(self.credentials),
                 self._search_engines_closed,
             )
+        elif action == "usage":
+            self.app.push_screen(UsageConfigurationDialog(self.preferences), self._usage_configuration_closed)
         elif action == "armory":
             await self._open_armory()
         elif action == "armory_category":
@@ -1156,6 +1159,10 @@ class MainMenuScreen(Screen):
                 "Search engine settings saved. Configured sources are ready for web searches."
             )
 
+    def _usage_configuration_closed(self, saved: bool | None) -> None:
+        if saved:
+            self.query_one("#menu-right-detail", Static).update("Usage configuration saved.")
+
     async def _open_armory(self) -> None:
         self.armory_environment = await asyncio.to_thread(load_host_environment)
         self.armory_statuses.clear()
@@ -1420,7 +1427,7 @@ class MainMenuScreen(Screen):
                 {"label": f"[{index}] {label}", "action": action, "detail": detail}
                 for index, ((label, detail), action) in enumerate(
                     zip(self.CONFIG_ITEMS, (
-                        "change_provider", "set_model", "mcp", "search_engines", "armory", "companions",
+                        "change_provider", "set_model", "mcp", "search_engines", "armory", "companions", "usage",
                     )),
                     start=1,
                 )
