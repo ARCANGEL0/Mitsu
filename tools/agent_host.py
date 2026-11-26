@@ -934,6 +934,9 @@ class AgentToolHost:
             )
         return tools
 
+    def scoped(self, allowed_tools: list[str] | None) -> "ScopedToolHost":
+        return ScopedToolHost(self, allowed_tools)
+
     def is_read_only(self, name: str) -> bool:
         definition = self._tools.get(name)
         return bool(definition and definition["read_only"])
@@ -1718,3 +1721,29 @@ class AgentToolHost:
     def _slug(value: str) -> str:
         slug = re.sub(r"[^a-zA-Z0-9_-]+", "_", value).strip("_")
         return slug[:36] or "tool"
+
+
+class ScopedToolHost:
+    def __init__(self, host: AgentToolHost, allowed_tools: list[str] | None) -> None:
+        self.host = host
+        self.allowed_tools = {str(name) for name in (allowed_tools or []) if str(name)}
+
+    def provider_tools(self, mode: str) -> list[dict[str, Any]]:
+        tools = self.host.provider_tools(mode)
+        if not self.allowed_tools:
+            return tools
+        return [tool for tool in tools if str(tool.get("name")) in self.allowed_tools]
+
+    def _allowed(self, name: str) -> bool:
+        return not self.allowed_tools or name in self.allowed_tools
+
+    def requires_guided_approval(self, name: str) -> bool:
+        return self.host.requires_guided_approval(name)
+
+    def recon_action_is_low_impact(self, name: str, arguments: Any) -> bool:
+        return self.host.recon_action_is_low_impact(name, arguments)
+
+    async def call(self, name: str, arguments: Any) -> tuple[str, bool, bool]:
+        if not self._allowed(name):
+            return f"Tool is not assigned to this worker: {name}", True, False
+        return await self.host.call(name, arguments)
