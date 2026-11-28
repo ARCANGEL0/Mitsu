@@ -49,11 +49,14 @@ class SwarmScheduler:
         for raw in tasks:
             if not isinstance(raw, dict):
                 raise ValueError("Each delegated task must be an object.")
-            role = str(raw.get("role", "")).strip()
-            task_objective = str(raw.get("objective", "")).strip()
+            role = str(raw.get("role") or raw.get("title") or raw.get("corner") or "").strip()
+            task_objective = str(raw.get("objective") or raw.get("description") or "").strip()
             if not role or not task_objective:
                 raise ValueError("Each delegated task needs a role and objective.")
-            task_id = str(raw.get("task_id") or new_id("task"))
+            task_id = str(raw.get("task_id") or raw.get("id") or new_id("task"))
+            raw_limits = raw.get("limits")
+            if not isinstance(raw_limits, dict):
+                raw_limits = {}
             task = SwarmTask(
                 task_id=task_id,
                 role=role[:160],
@@ -68,7 +71,7 @@ class SwarmScheduler:
                 model_policy="operator",
                 limits=WorkerLimits(**{
                     key: int(value)
-                    for key, value in (raw.get("limits") or {}).items()
+                    for key, value in raw_limits.items()
                     if key in WorkerLimits.__dataclass_fields__ and value is not None
                 }),
                 worker_id=new_id("worker"),

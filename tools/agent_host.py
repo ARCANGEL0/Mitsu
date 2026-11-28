@@ -575,7 +575,17 @@ class AgentToolHost:
 
         @self.server.tool(annotations=ToolAnnotations(read_only_hint=False, open_world_hint=False))
         async def swarm_delegate(tasks: list[dict[str, Any]], reason: str = "") -> str:
-            """Create dynamic delegated tasks for independent work and return their IDs and status."""
+            """Create parallel delegated tasks and return their IDs and status.
+
+            Use this when separate workers can investigate distinct, independent questions.
+            Each task should normally contain task_id, role, objective, success_criteria,
+            scope_refs, context_refs, allowed_tools, dependencies, and optional limits.
+            The aliases id, title, and description are also accepted for task_id, role,
+            and objective. Example: {"id": "web", "title": "Web review",
+            "description": "Review the confirmed web services", "scope_refs": ["target"]}.
+            Workers return proposals; primary Mitsu reviews them with swarm_inspect and
+            chooses what to merge with swarm_merge. Workers cannot create another swarm.
+            """
             if self.swarm_handler is None:
                 raise ToolHostError("Swarm orchestration is not available in this session.")
             if not isinstance(tasks, list) or not tasks or len(tasks) > 32:
