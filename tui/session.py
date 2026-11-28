@@ -2332,11 +2332,14 @@ class SessionScreen(Screen):
         state = self._swarm_scheduler.state if hasattr(self, "_swarm_scheduler") else None
         if state is None or not state.tasks:
             return ""
-        icons = {"running": "◉", "completed": "✓", "failed": "!", "cancelled": "×", "waiting_dependency": "…", "queued": "·"}
-        rows = [f"SWARM · {state.status}"]
+        icons = {"running": "◆", "completed": "✓", "failed": "×", "cancelled": "×", "waiting_dependency": "…", "queued": "·"}
+        labels = {"running": "LIVE", "completed": "DONE", "failed": "FAIL", "cancelled": "STOP", "waiting_dependency": "WAIT", "queued": "NEXT"}
+        rows = [f"✦ SWARM  {state.status.upper()}"]
         for task in list(state.tasks.values())[:6]:
             icon = icons.get(task.status, "·")
-            rows.append(f"{icon} {task.role[:22]} · {task.status}")
+            label = labels.get(task.status, task.status.upper())
+            role = " ".join(task.role.split())[:16]
+            rows.append(f"{icon} {role:<16} {label}")
         if len(state.tasks) > 6:
             rows.append(f"+{len(state.tasks) - 6} more")
         return "\n".join(rows)

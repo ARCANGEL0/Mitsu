@@ -523,6 +523,7 @@ OptionList:focus > .option-list--option-highlighted {
     padding: 1;
     border-right: solid #315459;
     background: #0d1114;
+    scrollbar-size-vertical: 0;
 }
 
 .session-section-title {
@@ -566,7 +567,10 @@ OptionList:focus > .option-list--option-highlighted {
     height: auto;
     max-height: 8;
     margin: 0 0 1 0;
+    padding: 0 0 0 1;
+    border-left: solid #315459;
     color: #9eb8ba;
+    text-style: bold;
 }
 
 #search-status {
