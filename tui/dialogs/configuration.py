@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Callable
+
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Vertical, VerticalScroll
@@ -13,6 +15,7 @@ from mitsu.config import PreferencesStore, SwarmSettings
 _SETTINGS = (
     ("Provider and model", "provider", "Choose the active model provider and update its connection."),
     ("Search providers", "search", "Configure, validate, enable, or pause web search engines."),
+    ("Manage skills", "skills", "Enable or disable installed skills and review the available skill catalog."),
     ("MCP servers", "mcp", "Configure custom servers and installed RedTeam Armory tools."),
     ("Permissions and approvals", "planned", "Planned: approval defaults, saved command approvals, and MCP tool approvals."),
     ("Tool access", "planned", "Planned: choose which shell, file, search, and MCP tools are available."),
@@ -55,7 +58,7 @@ class ConfigurationDialog(ModalScreen[str | None]):
         if event.option_list.id != "general-config-options" or event.option_index is None:
             return
         _, action, detail = _SETTINGS[event.option_index]
-        if action in {"provider", "search", "mcp", "usage"}:
+        if action in {"provider", "search", "mcp", "skills", "usage"}:
             self.dismiss(action)
             return
         self.query_one("#general-config-detail", Static).update(detail)
@@ -64,13 +67,14 @@ class ConfigurationDialog(ModalScreen[str | None]):
         self.dismiss(None)
 
 
-class UsageConfigurationDialog(ModalScreen[bool | None]):
+class UsageConfigurationPanel(Vertical):
     BINDINGS = [Binding("escape", "cancel", "Close", priority=True)]
 
-    def __init__(self, preferences: PreferencesStore) -> None:
-        super().__init__()
+    def __init__(self, preferences: PreferencesStore, on_finish: Callable[[bool | None], None] | None = None, **kwargs) -> None:
+        super().__init__(**kwargs)
         self.preferences = preferences
         self.settings = preferences.swarm_settings()
+        self.on_finish = on_finish
 
     def compose(self) -> ComposeResult:
         with Vertical(id="general-config-dialog"):
@@ -135,7 +139,23 @@ class UsageConfigurationDialog(ModalScreen[bool | None]):
             self.query_one("#general-config-detail", Static).update("Limits must be positive whole numbers or blank.")
             return
         self.preferences.save_swarm_settings(self.settings)
-        self.dismiss(True)
+        if self.on_finish:
+            self.on_finish(True)
+
+    def action_cancel(self) -> None:
+        if self.on_finish:
+            self.on_finish(None)
+
+
+class UsageConfigurationDialog(ModalScreen[bool | None]):
+    BINDINGS = [Binding("escape", "cancel", "Close", priority=True)]
+
+    def __init__(self, preferences: PreferencesStore) -> None:
+        super().__init__()
+        self.preferences = preferences
+
+    def compose(self) -> ComposeResult:
+        yield UsageConfigurationPanel(self.preferences, on_finish=self.dismiss, id="usage-configuration-panel")
 
     def action_cancel(self) -> None:
         self.dismiss(None)

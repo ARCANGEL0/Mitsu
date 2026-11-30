@@ -17,7 +17,7 @@ from textual.theme import Theme
 from textual.widgets import Static
 
 from mitsu.pets import companion_by_id
-from mitsu.config import CredentialStore, PreferencesStore, SessionStore, THEMES
+from mitsu.config import CredentialStore, PreferencesStore, SessionStore, SkillStore, THEMES
 from mitsu.providers import ProviderRequestError, apply_reasoning_default
 from mitsu.services.searxng import stop_local_searxng
 from mitsu.services.single_instance import (
@@ -46,6 +46,7 @@ class MitsuApp(App):
         self.credentials = CredentialStore()
         self.preferences = PreferencesStore()
         self.sessions = SessionStore()
+        self.skill_store = SkillStore()
         for theme_id, palette in THEMES.items():
             code = palette["code"]
             ui = palette["ui"]

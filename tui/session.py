@@ -78,7 +78,7 @@ from mitsu.tui.widgets import MitsuCompanion
 from mitsu.tools import AgentToolHost
 from mitsu.tools.redaction import redact_command, redact_history, redact_value
 from mitsu.tools.custom_mcp import validate_custom_tool_definitions
-from mitsu.tui.dialogs import ConfigurationDialog, ProviderDialog, SearchEngineDialog, UsageConfigurationDialog
+from mitsu.tui.dialogs import ConfigurationDialog, ProviderDialog, SearchEngineDialog, SkillsDialog, UsageConfigurationDialog
 from mitsu.tui.file_references import (
     file_reference_at_cursor,
     normalize_file_paste,
@@ -1975,6 +1975,7 @@ class SessionScreen(Screen):
             "mitsu",
         )
         self.sessions = sessions
+        self.skill_store = self.app.skill_store
         self.theme_id = theme_id
         self._remove_legacy_search_entries()
         self._remove_legacy_level_entries()
@@ -5395,6 +5396,11 @@ class SessionScreen(Screen):
                 SearchEngineDialog(self.app.credentials),
                 self._search_engines_dialog_closed,
             )
+        elif selection == "skills":
+            self.app.push_screen(
+                SkillsDialog(self.app.skill_store),
+                self._skills_dialog_closed,
+            )
         elif selection == "provider":
             self.app.push_screen(
                 ProviderDialog(self.app.credentials, "connect"),
@@ -5415,6 +5421,11 @@ class SessionScreen(Screen):
 
     def _usage_configuration_closed(self, _saved: bool | None) -> None:
         self.call_after_refresh(self._focus_prompt)
+
+    def _skills_dialog_closed(self, saved: bool | None) -> None:
+        self.call_after_refresh(self._focus_prompt)
+        if saved:
+            self._set_activity("Skill settings saved. Enabled skills will be loaded for new tool sessions.")
 
     def _mcp_dialog_closed(self, saved: bool) -> None:
         self.call_after_refresh(self._focus_prompt)
@@ -5684,6 +5695,12 @@ class SessionScreen(Screen):
             f"{sum(len(item.get('evidence', [])) if isinstance(item.get('evidence'), list) else 0 for item in self.assets if isinstance(item, dict))} asset evidence records"
         )
         intel_snapshot = intel_context(self.intel)
+        enabled_skills = self.skill_store.enabled_instructions()
+        skill_context = ""
+        if enabled_skills:
+            skill_context = "\n\nENABLED SKILLS\n" + "\n\n".join(
+                f"[{name}]\n{instructions}" for name, instructions in enabled_skills
+            )
         current_date = date.today().isoformat()
         base = f"""You are Mitsu: the operator’s cute, sharp, hands-on red-team partner. Help with CTFs, labs, and security work the operator is authorized to perform. Be warm and playful, but keep the technical work precise and evidence-led. Today’s date is {current_date}. For latest/current news searches, use today’s context and do not add an old year unless the operator requested it.
 
@@ -5790,7 +5807,7 @@ PERSONALITY AND OUTPUT
 - If the operator provides output or files, analyze those directly rather than restarting the workflow. Clearly label unverified leads and never claim an action succeeded without its tool result.
 
 CURRENT MODE: {self.mode}
-{self._mode_prompt_instruction()}"""
+{self._mode_prompt_instruction()}{skill_context}"""
         return base
 
     def _mode_prompt_instruction(self) -> str:

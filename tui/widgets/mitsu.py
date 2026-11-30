@@ -90,13 +90,14 @@ class MitsuCompanion(Static):
             return False
         if override in {"kitty", "on", "true", "graphics"}:
             return True
-        if override != "auto" or os.environ.get("TMUX"):
+        if override != "auto":
             return False
 
         term = os.environ.get("TERM", "").lower()
         program = os.environ.get("TERM_PROGRAM", "").lower()
         return (
             "kitty" in term
+            or "ghostty" in term
             or bool(os.environ.get("KITTY_WINDOW_ID"))
             or program in {
                 "ghostty",
