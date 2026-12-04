@@ -55,6 +55,13 @@ PROVIDERS = (
         note="Marketplace of third-party sellers; open-weight and uncensored models, prepaid.",
     ),
     ProviderSpec(
+        "requesty",
+        "Requesty",
+        "https://router.requesty.ai/v1",
+        "openai",
+        note="Routes to first-party providers; EU endpoint: https://router.eu.requesty.ai/v1.",
+    ),
+    ProviderSpec(
         "litellm",
         "LiteLLM",
         "",
