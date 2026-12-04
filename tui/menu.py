@@ -209,6 +209,7 @@ class MainMenuScreen(Screen):
         self.query_one(MitsuCompanion).set_state("running_right")
         self.query_one("#menu-skills-panel", SkillPanel).display = False
         self.query_one("#menu-usage-panel", UsageConfigurationPanel).display = False
+        self._fit_compact_layout(self.size.width, self.size.height)
         self._render_left_list()
         self._show_left_selection()
         self.call_after_refresh(self._restore_focus)
@@ -259,8 +260,14 @@ class MainMenuScreen(Screen):
             self._previous_custom_tool_field()
 
     def on_resize(self, _event: Resize) -> None:
+        self._fit_compact_layout(_event.size.width, _event.size.height)
         if self.is_mounted and self.right_items and self.panel_kind != "mcp_custom_tool_form":
             self.call_after_refresh(self._render_right_list)
+
+    def _fit_compact_layout(self, width: int, height: int) -> None:
+        if not self.is_mounted:
+            return
+        self.query_one("#menu-masthead").display = not (height < 36 or width < 108)
 
     async def on_input_submitted(self, event: Input.Submitted) -> None:
         if event.input.id == "menu-model-search" and self.panel_kind == "configured_models":

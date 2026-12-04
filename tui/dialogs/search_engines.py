@@ -75,7 +75,7 @@ class SearchEnginePanel(Vertical):
             yield Input(placeholder="Programmable Search Engine ID", id="search-engine-cx")
             yield OptionList(id="search-engine-actions", compact=True)
         yield Static("", id="search-engine-status", markup=False)
-        yield Static("↑ / ↓ choose    Enter configure / select    Esc back", id="search-engine-hint", markup=False)
+        yield Static("↑ / ↓ browse    Space toggle    Enter next    Esc back", id="search-engine-hint", markup=False)
 
     def on_mount(self) -> None:
         self._show_list(focus=not self.onboarding)
@@ -291,7 +291,7 @@ class SearchEnginePanel(Vertical):
         self.query_one("#search-engine-status", Static).update(self.message)
         self.query_one("#search-engine-status", Static).remove_class("search-engine-warning")
         self.query_one("#search-engine-hint", Static).update(
-            "↑ / ↓ choose    Space configure    Enter continue    ← back"
+            "↑ / ↓ browse    Space toggle    Enter next    ← back"
             if self.onboarding
             else "↑ / ↓ choose    Enter configure / save    Space enable / pause    Esc cancel"
         )

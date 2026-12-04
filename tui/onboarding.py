@@ -8,7 +8,7 @@ from rich.text import Text
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
-from textual.events import ScreenResume, ScreenSuspend
+from textual.events import Resize, ScreenResume, ScreenSuspend
 from textual.screen import Screen
 from textual.widgets import Input, OptionList, Static
 
@@ -193,6 +193,7 @@ class OnboardingScreen(Screen):
         self._update_provider_key_title()
         self._show_companion()
         self._show_step()
+        self._resize_banner(self.size.height)
         self._apply_theme()
         self.query_one(MitsuCompanion).set_state("running_right")
 
@@ -203,6 +204,24 @@ class OnboardingScreen(Screen):
     def on_screen_resume(self, _event: ScreenResume) -> None:
         for mascot in self.query(MitsuCompanion):
             mascot.set_modal_suspended(False)
+
+    def on_resize(self, event: Resize) -> None:
+        self._resize_banner(event.size.height)
+
+    def _resize_banner(self, terminal_height: int) -> None:
+        if not self.is_mounted:
+            return
+        banner_height = max(8, min(19, round(terminal_height * 0.30)))
+        moon_height = max(4, round(banner_height * 0.47))
+        landscape_height = max(3, banner_height - moon_height)
+        masthead = self.query_one("#wizard-masthead")
+        masthead.styles.height = banner_height
+        masthead.styles.overflow = "hidden"
+        moon = self.query_one("#wizard-moon", MoonScene)
+        moon.set_scene_height(moon_height)
+        self.query_one("#wizard-landscape").styles.height = landscape_height
+        city = self.query_one("#wizard-city", CityScene)
+        city.set_scene_height(landscape_height)
 
     def on_option_list_option_highlighted(self, event: OptionList.OptionHighlighted) -> None:
         if event.option_index is None:

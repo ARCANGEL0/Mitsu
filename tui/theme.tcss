@@ -1,5 +1,9 @@
 Screen {
     layout: vertical;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
     background: #0b0a0b;
     color: #e7e2dc;
 }

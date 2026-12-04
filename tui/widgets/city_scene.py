@@ -31,6 +31,7 @@ class CityScene(Static):
 
     def __init__(self, accent: str = "#e58b6b", **kwargs) -> None:
         self.accent = accent
+        self.render_height = self.HEIGHT
         self.scroll = 0
         self.companion: MitsuCompanion | None = None
         self.companion_offset = (4, 2)
@@ -39,6 +40,11 @@ class CityScene(Static):
     def set_companion(self, companion: MitsuCompanion, offset: tuple[int, int] = (4, 2)) -> None:
         self.companion = companion
         self.companion_offset = offset
+
+    def set_scene_height(self, height: int) -> None:
+        self.render_height = max(3, min(self.HEIGHT, int(height)))
+        self.styles.height = self.render_height
+        self.refresh()
 
     def on_mount(self) -> None:
         self.set_interval(0.0625, self._advance)
@@ -52,7 +58,8 @@ class CityScene(Static):
 
     def render(self) -> Text:
         width = self.size.width or 120
-        cells = [[(" ", "") for _ in range(width)] for _ in range(self.HEIGHT)]
+        height = self.render_height
+        cells = [[(" ", "") for _ in range(width)] for _ in range(height)]
 
         def paint(x: int, y: int, char: str, style: str) -> None:
             if 0 <= x < width and 0 <= y < self.HEIGHT:
@@ -90,13 +97,17 @@ class CityScene(Static):
             mark = "." if seed % 3 else "+"
             paint(x, y, mark, self.accent + " dim")
 
-        skyline(self.DISTANT_BUILDINGS, self.scroll // 2, 6, "#294853")
-        skyline(self.BUILDINGS, self.scroll, 7, "#43616b")
+        distant_base = max(2, round(height * 0.6))
+        building_base = max(2, round(height * 0.72))
+        skyline(self.DISTANT_BUILDINGS, self.scroll // 2, distant_base, "#294853")
+        skyline(self.BUILDINGS, self.scroll, building_base, "#43616b")
 
         road_shift = self.scroll % 8
+        road_y = max(0, height - 2)
+        paint_road_y = max(0, height - 1)
         for x in range(width):
-            paint(x, 8, "·" if (x + road_shift) % 5 else "┈", "#45616a")
-            paint(x, 9, "━" if (x + self.scroll) % 8 in {2, 3, 4, 5} else "─", "#56717a")
+            paint(x, road_y, "·" if (x + road_shift) % 5 else "┈", "#45616a")
+            paint(x, paint_road_y, "━" if (x + self.scroll) % 8 in {2, 3, 4, 5} else "─", "#56717a")
 
         if (
             self.companion is not None
@@ -109,7 +120,7 @@ class CityScene(Static):
                 for x in range(image.width):
                     target_x = offset_x + x
                     target_y = offset_y + y // 2
-                    if not 0 <= target_x < width or not 0 <= target_y < self.HEIGHT:
+                    if not 0 <= target_x < width or not 0 <= target_y < height:
                         continue
                     top_pixel = image.getpixel((x, y))
                     bottom_pixel = image.getpixel((x, min(y + 1, image.height - 1)))

@@ -57,7 +57,13 @@ class MoonScene(Static):
         self.accent = accent
         self.show_brand = show_brand
         self.frame = 0
+        self.render_height = self.HEIGHT
         super().__init__(markup=False, **kwargs)
+
+    def set_scene_height(self, height: int) -> None:
+        self.render_height = max(3, min(self.HEIGHT, int(height)))
+        self.styles.height = self.render_height
+        self.refresh()
 
     def on_mount(self) -> None:
         self.set_interval(self.TICK_SECONDS, self._advance)
@@ -68,26 +74,27 @@ class MoonScene(Static):
 
     def render(self) -> Text:
         width = self.size.width or self.WIDTH
-        cells = [[(" ", "") for _ in range(width)] for _ in range(self.HEIGHT)]
+        height = self.render_height
+        cells = [[(" ", "") for _ in range(width)] for _ in range(height)]
 
         def paint(x: int, y: int, glyph: str, color: str) -> None:
-            if 0 <= x < width and 0 <= y < self.HEIGHT and glyph not in {" ", "⠀"}:
+            if 0 <= x < width and 0 <= y < height and glyph not in {" ", "⠀"}:
                 cells[y][x] = (glyph, color)
 
         def overlay(y: int, start: int, content: str, color: str) -> None:
-            if not 0 <= y < self.HEIGHT:
+            if not 0 <= y < height:
                 return
             for column, glyph in enumerate(content):
                 x = start + column
                 if 0 <= x < width:
                     cells[y][x] = (glyph, color if glyph != " " else "")
 
-        rng = random.Random(width * 31 + self.HEIGHT)
+        rng = random.Random(width * 31 + height)
         star_count = max(10, width // 9)
         stars: list[tuple[int, int, str]] = []
         for _ in range(star_count * 80):
             x = rng.randrange(width)
-            y = rng.randrange(self.HEIGHT)
+            y = rng.randrange(height)
             if any(star_y == y and abs(x - star_x) < 10 for star_x, star_y, _ in stars):
                 continue
             stars.append((x, y, rng.choice(self.STAR_GLYPHS)))
