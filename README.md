@@ -47,7 +47,7 @@ Each session keeps its own Intel, including targets, IPs, domains, services, vul
 
 ## At a glance
 
-- **Model providers:** OpenAI, Anthropic, OpenRouter, Ollama local and cloud, DeepSeek, Groq, Mistral AI, Together AI, Fireworks AI, xAI, Amazon Bedrock, Moonshot (Kimi), Z.AI, AgentRouter, Kilo Gateway, Vercel AI Gateway, NVIDIA NIM, Cloudflare Models, and UberLLM, plus custom OpenAI- or Anthropic-compatible endpoints.
+- **Model providers:** OpenAI, Anthropic, OpenRouter, Ollama local and cloud, DeepSeek, Groq, Mistral AI, Together AI, Fireworks AI, xAI, Amazon Bedrock, Moonshot (Kimi), Z.AI, AgentRouter, Kilo Gateway, Vercel AI Gateway, NVIDIA NIM, Cloudflare Models, UberLLM, and Morse, plus custom OpenAI- or Anthropic-compatible endpoints.
 - **Mitsu’s MCP server** connects models to a catalog of 165+ Red Team Armory tools across 17 categories, plus custom CLI wrappers and external MCP servers.
 - **Persistent engagement Intel** for targets, findings, services, vulnerabilities, domains, IPs, accounts, people, and working observations.
 - **Three operating modes:** Recon, Guided, and AutoPwn.
@@ -405,7 +405,7 @@ Mitsu can read and update Intel through MCP during a session. Older session data
 Mitsu supports these model connections:
 
 - **Direct and account-backed:** OpenAI, Anthropic, Google Gemini, and Google Cloud Vertex AI.
-- **OpenAI-compatible APIs:** OpenRouter, Ollama local and cloud, DeepSeek, Groq, Mistral AI, Together AI, Fireworks AI, xAI, Moonshot (Kimi), Z.AI, AgentRouter, Kilo Gateway, Vercel AI Gateway, NVIDIA NIM, UberLLM, and custom endpoints.
+- **OpenAI-compatible APIs:** OpenRouter, Ollama local and cloud, DeepSeek, Groq, Mistral AI, Together AI, Fireworks AI, xAI, Moonshot (Kimi), Z.AI, AgentRouter, Kilo Gateway, Vercel AI Gateway, NVIDIA NIM, UberLLM, Morse, and custom endpoints.
 - **Cloud and gateway integrations:** Cloudflare Models, LiteLLM, and Amazon Bedrock through LiteLLM and local AWS credentials.
 
 Provider setup supports API keys, supported account authentication, or local credentials where the provider requires them. Custom endpoints can use either the OpenAI or Anthropic API format.
