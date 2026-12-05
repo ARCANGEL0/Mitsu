@@ -217,7 +217,7 @@ class ProviderDialog(ModalScreen[dict | None]):
             self._request_input(
                 "model_name",
                 "LITELLM MODEL",
-                "Enter a LiteLLM provider/model ID, e.g. anthropic/claude-sonnet-4-6 or vertex_ai/gemini-2.5-flash.",
+                "Enter a LiteLLM provider/model ID, e.g. anthropic/claude-sonnet-4-6 or vertex_ai/gemini-3.8-flash.",
                 "provider/model",
                 initial_value=str(profile.get("model", "")),
             )
