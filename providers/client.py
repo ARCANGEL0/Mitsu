@@ -904,11 +904,15 @@ def test_connection(profile: dict[str, Any]) -> str:
     provider_id = str(profile.get("provider_id", ""))
     auth_method = profile.get("auth_method")
     if provider_id == "google" and auth_method == "account":
-        from mitsu.providers.google_cloud import verify
+        from mitsu.providers.google_cloud import GOOGLE_MODELS, verify
 
         verify(profile)
         account_profile = dict(profile)
-        account_profile["model"] = profile.get("model") or "gemini-2.5-flash"
+        allowed_model_ids = {f"google/{model}" for model in GOOGLE_MODELS}
+        saved_model = profile.get("model")
+        account_profile["model"] = (
+            saved_model if saved_model in allowed_model_ids else f"google/{GOOGLE_MODELS[0]}"
+        )
         reply = send_chat(account_profile, [{"role": "user", "content": "Reply only with OK."}])
         if not reply.strip():
             raise ProviderRequestError("Google accepted the request but returned no model reply.")
@@ -985,7 +989,9 @@ def list_models(profile: dict[str, Any]) -> list[str]:
 
             profile.update(account_profile(profile))
             return [f"google/{model}" for model in GOOGLE_MODELS]
-        return ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash"]
+        from mitsu.providers.google_cloud import GEMINI_API_MODELS
+
+        return list(GEMINI_API_MODELS)
     if provider_id == "openai" and auth_method == "codex_cli":
         from mitsu.providers.codex_cli import DEFAULT_MODEL, account_status
 
