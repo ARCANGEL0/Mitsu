@@ -149,8 +149,7 @@ class SkillPanel(Vertical):
             detail = "Enter toggles installed skills. Install New Skill opens the configured marketplaces."
         entries = self._entries()
         options.add_options([
-            f"{'[x]' if (skill_id in self.selected if self.onboarding else self.store.is_enabled(skill_id)) else '[ ]'} "
-            f"{name}  ·  {description}"
+            f"{'✓  ' if (skill_id in self.selected if self.onboarding else self.store.is_enabled(skill_id)) else '[ ] '}{name}  ·  {description}"
             for skill_id, name, description in entries
         ])
         if not self.onboarding:

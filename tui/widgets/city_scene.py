@@ -111,7 +111,7 @@ class CityScene(Static):
 
         if (
             self.companion is not None
-            and not self.companion._kitty_graphics
+            and self.companion.scene_overlay
             and not self.companion._modal_suspended
         ):
             image = self.companion.display_image()
