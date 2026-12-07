@@ -1282,7 +1282,7 @@ class OperatorDialog(ModalScreen[str | None]):
         self.dismiss(None)
 
 
-class SudoPasswordDialog(ModalScreen[str | None]):
+class SudoPasswordDialog(ModalScreen[tuple[str | None, bool]]):
     BINDINGS = [Binding("escape", "cancel", "Cancel command", priority=True)]
 
     def __init__(self, command: str) -> None:
@@ -1298,9 +1298,10 @@ class SudoPasswordDialog(ModalScreen[str | None]):
                 markup=False,
             )
             yield Static(f"$ {self.command}", id="sudo-password-command", markup=False)
-            yield Static("Password is used once and never saved.", id="sudo-password-note", markup=False)
+            yield Static("Password is used once and never saved unless you choose to save it.", id="sudo-password-note", markup=False)
             yield Input(placeholder="Enter sudo password", password=True, id="sudo-password-input")
             with Horizontal(id="sudo-password-actions"):
+                yield Button("Run, and save for session", id="sudo-password-save", compact=True)
                 yield Button("Run", id="sudo-password-submit", compact=True)
                 yield Button("Back", id="sudo-password-cancel", compact=True)
             yield Static("Enter run    Esc back", id="sudo-password-hint", markup=False)
@@ -1310,17 +1311,18 @@ class SudoPasswordDialog(ModalScreen[str | None]):
 
     def on_input_submitted(self, event: Input.Submitted) -> None:
         if event.input.id == "sudo-password-input" and event.value:
-            self.dismiss(event.value)
+            self.dismiss((event.value, False))
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id == "sudo-password-submit":
+        if event.button.id in {"sudo-password-submit", "sudo-password-save"}:
             password = self.query_one("#sudo-password-input", Input).value
-            self.dismiss(password or None)
+            save = event.button.id == "sudo-password-save"
+            self.dismiss((password or None, save))
         elif event.button.id == "sudo-password-cancel":
-            self.dismiss(None)
+            self.dismiss((None, False))
 
     def action_cancel(self) -> None:
-        self.dismiss(None)
+        self.dismiss((None, False))
 
 
 class ShowCommandDialog(ModalScreen[bool]):
@@ -2137,6 +2139,7 @@ class SessionScreen(Screen):
         self._stream_preview: ChatMessage | None = None
         self._exact_usage: dict[str, int] = {}
         self._retry_state: dict[str, Any] | None = None
+        self._saved_sudo_password: str | None = None
 
     def compose(self) -> ComposeResult:
         yield SessionTopBar(
@@ -3901,8 +3904,12 @@ class SessionScreen(Screen):
         return str(answer) if answer is not None else None
 
     async def _request_sudo_password(self, command: str) -> str | None:
-        answer = await self._await_modal(SudoPasswordDialog(redact_command(command)))
-        return str(answer) if answer is not None else None
+        if self._saved_sudo_password is not None:
+            return self._saved_sudo_password
+        password, save = await self._await_modal(SudoPasswordDialog(redact_command(command)))
+        if save and password is not None:
+            self._saved_sudo_password = password
+        return str(password) if password is not None else None
 
     async def _show_command(self, message: str, command: str) -> bool:
         copied = bool(await self._await_modal(ShowCommandDialog(message, command)))
@@ -5898,10 +5905,12 @@ CURRENT MODE: {self.mode}
         if can_rewind:
             actions.append("Rewind")
         await self._remove_message_actions_menu()
-        conversation = self.query_one("#conversation", ConversationScroll)
         menu = MessageActionsMenu(message_widget.message_text, message_index, self, actions)
-        await conversation.mount(menu, after=message_widget)
-        conversation.scroll_to_widget(menu, animate=False)
+        await self.mount(menu)
+        region = message_widget.region
+        menu.styles.position = "absolute"
+        menu.styles.layer = "above"
+        menu.styles.offset = (region.x + 2, region.y + 1)
         self._message_actions_menu = menu
 
 
