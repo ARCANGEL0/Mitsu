@@ -76,6 +76,13 @@ PROVIDERS = (
         note="OpenAI-compatible chat and /api/v1/models listing; see https://coarena.ai/docs.",
     ),
     ProviderSpec(
+        "worldrouter",
+        "WorldRouter",
+        "https://inference-api.worldrouter.ai/v1",
+        "openai",
+        note="Claude, GPT, DeepSeek, GLM and more behind one key; bare model IDs such as claude-sonnet-4-6:value-lite.",
+    ),
+    ProviderSpec(
         "litellm",
         "LiteLLM",
         "",
