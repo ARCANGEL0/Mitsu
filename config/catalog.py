@@ -69,6 +69,13 @@ PROVIDERS = (
         note="Routes to first-party providers; EU endpoint: https://router.eu.requesty.ai/v1.",
     ),
     ProviderSpec(
+        "coarena",
+        "Coarena",
+        "https://coarena.ai/api/v1",
+        "openai",
+        note="OpenAI-compatible chat and /api/v1/models listing; see https://coarena.ai/docs.",
+    ),
+    ProviderSpec(
         "litellm",
         "LiteLLM",
         "",
