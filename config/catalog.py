@@ -76,6 +76,13 @@ PROVIDERS = (
         note="OpenAI-compatible chat and /api/v1/models listing; see https://coarena.ai/docs.",
     ),
     ProviderSpec(
+        "atlara",
+        "Atlara",
+        "https://api.atlara.ai/v1",
+        "openai",
+        note="Local-first; open models plus Claude, GPT and Gemini, prepaid. Model ids are case-sensitive.",
+    ),
+    ProviderSpec(
         "litellm",
         "LiteLLM",
         "",
