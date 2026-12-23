@@ -49,8 +49,8 @@ PROVIDERS = (
     ),
     ProviderSpec(
         "uberllm",
-        "UberLLM",
-        "https://api.uberllm.dev/v1",
+        "MartLLM",
+        "https://api.martllm.com/v1",
         "openai",
         note="Marketplace of third-party sellers; open-weight and uncensored models, prepaid.",
     ),
