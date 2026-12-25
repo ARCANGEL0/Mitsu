@@ -14,6 +14,12 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 from urllib.request import Request, urlopen
 from typing import Any, Callable
 
+from mitsu.config.catalog import PROVIDER_BY_ID
+
+
+# Routers can list 1,000+ models; TrustedRouter's list is about 2.3 MB.
+MODEL_METADATA_LIMIT = 8_000_000
+
 
 class ProviderRequestError(Exception):
     pass
@@ -218,6 +224,11 @@ def request_agent_turn(
         raise ProviderRequestError(message) from error
 
 
+def _provider_headers(provider_id: str) -> dict[str, str]:
+    spec = PROVIDER_BY_ID.get(provider_id)
+    return dict(spec.headers) if spec else {}
+
+
 def _request_openai_turn(
     base_url: str,
     model: str,
@@ -233,7 +244,7 @@ def _request_openai_turn(
     provider_id: str = "",
 ) -> ProviderTurn:
     endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **_provider_headers(provider_id)}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     payload: dict[str, Any] = {
@@ -889,6 +900,7 @@ def send_chat(profile: dict[str, Any], messages: list[dict[str, str]]) -> str:
             str(profile.get("reasoning_parameter", "")),
             str(profile.get("reasoning_effort", "medium")),
             profile.get("reasoning_enabled") is True,
+            provider_id,
         )
     except ProviderRequestError as error:
         message = str(error)
@@ -1165,7 +1177,7 @@ def check_reasoning_support(profile: dict[str, Any]) -> str | None:
     request = Request(endpoint, headers=headers, method="GET")
     try:
         with urlopen(request, timeout=15) as response:
-            decoded = json.loads(response.read(2_000_000).decode("utf-8"))
+            decoded = json.loads(response.read(MODEL_METADATA_LIMIT).decode("utf-8"))
     except HTTPError as error:
         detail = error.read(1024).decode("utf-8", errors="replace")
         try:
@@ -1257,7 +1269,7 @@ def check_image_input_support(profile: dict[str, Any]) -> bool | None:
     request = Request(endpoint, headers=headers, method="GET")
     try:
         with urlopen(request, timeout=15) as response:
-            decoded = json.loads(response.read(2_000_000).decode("utf-8"))
+            decoded = json.loads(response.read(MODEL_METADATA_LIMIT).decode("utf-8"))
     except HTTPError as error:
         detail = error.read(1024).decode("utf-8", errors="replace")
         message = f"Provider returned HTTP {error.code}."
@@ -1573,9 +1585,10 @@ def _send_openai_compatible(
     reasoning_parameter: str = "",
     reasoning_effort: str = "medium",
     reasoning_enabled: bool = False,
+    provider_id: str = "",
 ) -> str:
     endpoint = base_url if base_url.endswith("/chat/completions") else f"{base_url}/chat/completions"
-    headers = {"Content-Type": "application/json"}
+    headers = {"Content-Type": "application/json", **_provider_headers(provider_id)}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
     payload = {"model": model, "messages": messages, "stream": False}
