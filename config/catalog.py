@@ -13,6 +13,7 @@ class ProviderSpec:
     protocol: str
     requires_api_key: bool = True
     note: str = ""
+    headers: tuple[tuple[str, str], ...] = ()
 
 
 PROVIDERS = (
@@ -74,6 +75,14 @@ PROVIDERS = (
         "https://coarena.ai/api/v1",
         "openai",
         note="OpenAI-compatible chat and /api/v1/models listing; see https://coarena.ai/docs.",
+    ),
+    ProviderSpec(
+        "trustedrouter",
+        "TrustedRouter",
+        "https://api.trustedrouter.com/v1",
+        "openai",
+        note="OpenAI-compatible router with attested gateways; see https://trustedrouter.com/docs?utm_source=mitsu.",
+        headers=(("X-Title", "Mitsu"),),
     ),
     ProviderSpec(
         "litellm",
